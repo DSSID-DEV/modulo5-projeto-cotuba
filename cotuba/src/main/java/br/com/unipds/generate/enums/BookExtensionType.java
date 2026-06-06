@@ -26,6 +26,6 @@ public enum BookExtensionType {
                .filter(type -> type.getName().equalsIgnoreCase(format)
                        || type.name().equalsIgnoreCase(format))
                .findFirst()
-               .orElse(null);
+               .orElseThrow(() -> new IllegalArgumentException("Formato do ebook inválido: " + format));
     }
 }

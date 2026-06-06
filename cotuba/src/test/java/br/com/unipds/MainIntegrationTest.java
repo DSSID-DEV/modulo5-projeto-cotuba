@@ -1,10 +1,12 @@
 package br.com.unipds;
 
+import br.com.unipds.commandline.ExecutionParameters;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
 import nl.siegmann.epublib.domain.Book;
 import nl.siegmann.epublib.epub.EpubReader;
+import org.apache.commons.cli.ParseException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,11 +14,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static br.com.unipds.commandline.ReadCommandLine.buildOptionsCommandLine;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MainIntegrationTest {
 
@@ -49,14 +57,12 @@ class MainIntegrationTest {
     @DisplayName("Deve gerar o arquivo PDF corretamente e conter o texto do Markdown.")
     void deveGerarPdfComSucesso() throws Exception {
         Path arquivoSaida = diretorioDosMd.resolve("saida.pdf");
-
-        int exitCode = new Main().executar(new String[]{
+        var args = new String[]{
                 "-d", diretorioDosMd.toString(),
                 "-f", "pdf",
                 "-o", arquivoSaida.toString()
-        });
-
-        assertThat(exitCode).isEqualTo(0);
+        };
+        new Main().main(args);
         assertThat(arquivoSaida).exists().isRegularFile();
 
         try (PdfDocument pdfDoc = new PdfDocument(new PdfReader(arquivoSaida.toFile()))) {
@@ -72,13 +78,12 @@ class MainIntegrationTest {
     void deveGerarEpubComSucesso() throws Exception {
         Path arquivoSaida = diretorioDosMd.resolve("saida.epub");
 
-        int exitCode = new Main().executar(new String[]{
+        new Main().main(new String[]{
                 "-d", diretorioDosMd.toString(),
                 "-f", "epub",
                 "-o", arquivoSaida.toString()
         });
 
-        assertThat(exitCode).isEqualTo(0);
         assertThat(arquivoSaida).exists().isRegularFile();
 
         EpubReader epubReader = new EpubReader();
@@ -93,46 +98,42 @@ class MainIntegrationTest {
     }
 
     @Test
-    @DisplayName("Deve retornar status 1 e exibir erro caso o formato seja inválido")
+    @DisplayName("Deve lançar uma IllegalArgumentException com messagem 'Formato do ebook inválido: mobi'")
     void deveFalharEEncerrarQuandoFormatoEhInvalido() {
         Path arquivoSaida = diretorioDosMd.resolve("saida.mobi");
-
-        int exitCode = new Main().executar(new String[]{
+        var type =  arquivoSaida.toString().split("\\.")[1];
+        assertThatThrownBy(() -> new Main().main(new String[]{
                 "-d", diretorioDosMd.toString(),
                 "-f", "mobi",
                 "-o", arquivoSaida.toString()
-        });
-
-        assertThat(exitCode).isEqualTo(1);
-        assertThat(errContent.toString()).contains("Formato do ebook inválido: mobi");
+        })).hasMessageContaining("Formato do ebook inválido: " + type);
         assertThat(arquivoSaida).doesNotExist();
     }
 
     @Test
-    @DisplayName("Deve retornar status 1 e exibir erro caso diretório não tenha arquivos .md")
-    void deveFalharEEncerrarQuandoNaoHaArquivosMd() throws Exception {
-        Files.deleteIfExists(arquivoMd); // Deleta o arquivo para simular diretório vazio
+    @DisplayName("Deve lançar uma FileNotFoundException com messagem 'Não foram encontrados capítulos (arquivos .md) no diretório: C:\\Users\\Demetrio\\AppData\\Local\\Temp\\junit-6952416793539514142'")
+    void deveFalharEEncerrarQuandoNaoHaArquivosMd() throws IOException {
+        Files.deleteIfExists(arquivoMd);
         Path arquivoSaida = diretorioDosMd.resolve("saida.pdf");
-
-        int exitCode = new Main().executar(new String[]{
+        assertThatThrownBy(() -> new Main().main(new String[]{
                 "-d", diretorioDosMd.toString(),
                 "-f", "pdf",
-                "-o", arquivoSaida.toString(),
-                "-v"
-        });
-
-        assertThat(exitCode).isEqualTo(1);
-        assertThat(errContent.toString()).contains("Não foram encontrados capítulos");
+                "-o", arquivoSaida.toString()
+        })).hasMessageContaining("Não foram encontrados capítulos (arquivos .md) no diretório: " + diretorioDosMd.toAbsolutePath());
+        assertThat(arquivoSaida).doesNotExist();
     }
 
     @Test
     @DisplayName("Deve acionar a ajuda do CLI e encerrar em caso de argumento desconhecido")
     void deveAcionarAjudaEEncerrarAoPassarArgumentoInvalido() {
-        int exitCode = new Main().executar(new String[]{
-                "-x"
-        });
 
-        assertThat(exitCode).isEqualTo(1);
+        String[] args = {"-x"};
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> {
+            buildOptionsCommandLine(args);
+        });
+        IO.println(exception.getMessage());
+        assertTrue(exception.getMessage().contains("Argumentos inválidos!"));
         assertThat(errContent.toString()).contains("Unrecognized option: -x");
     }
 }

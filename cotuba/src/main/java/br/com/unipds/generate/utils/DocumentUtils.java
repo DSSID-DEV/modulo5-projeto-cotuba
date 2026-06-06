@@ -7,11 +7,27 @@ import org.commonmark.node.Text;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 public class DocumentUtils {
+
+    public static List<Path> findAllFileMD(Path dosDirectory) {
+
+        PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:**/*.md");
+
+        try (Stream<Path> streamMDs = Files.list(dosDirectory)) {
+
+           return streamMDs.filter(matcher::matches).sorted().toList();
+
+        } catch (IOException ex) {
+            throw new IllegalStateException("Erro tentando encontrar arquivos .md em " + dosDirectory.toAbsolutePath(), ex);
+        }
+    }
 
     public static void verifyDirecotry(Path dosMDDirectory) {
         if (dosMDDirectory != null) {

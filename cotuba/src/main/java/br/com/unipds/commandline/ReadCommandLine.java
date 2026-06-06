@@ -26,11 +26,10 @@ public class ReadCommandLine {
         } catch (ParseException e) {
             System.err.println(e.getMessage());
             helpFormatter.printHelp("cotuba", options);
-            System.exit(1);
+            throw new IllegalArgumentException("Argumentos inválidos!");
         }
 
         try {
-
             var nameOfTheMDDirectory = cmd.getOptionValue("dir");
 
             Path dosMDDirectory = Paths.get(nameOfTheMDDirectory);
